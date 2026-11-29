@@ -10,7 +10,7 @@ final class ShellTerminal: LocalProcessTerminalView {
     private var activityTimer: Timer?
     private var lastActivity = TerminalActivity.idle
 
-    func startShell(with installed: InstalledAgent?, directory: URL) {
+    func startShell(with installed: InstalledAgent?, directory: URL, codexAccount: String? = nil) {
         var environment = ProcessInfo.processInfo.environment
         let account = getpwuid(getuid())?.pointee
         let shell = account?.pw_shell.map { String(cString: $0) } ?? "/bin/zsh"
@@ -21,6 +21,17 @@ final class ShellTerminal: LocalProcessTerminalView {
         environment["TERM"] = "xterm-256color"
         environment["COLORTERM"] = "truecolor"
         environment["PATH"] = TerminalAgent.searchPath(environment["PATH"])
+        if installed?.agent == .codex, let codexAccount {
+            let profile = ProjectStore.codexHome(for: codexAccount)
+            do {
+                try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true,
+                                                        attributes: [.posixPermissions: 0o700])
+                environment["CODEX_HOME"] = profile.path
+            } catch {
+                onExit?()
+                return
+            }
+        }
         agent = installed?.agent
         let command = installed.map { [$0.executable] + activityArguments(for: $0.agent, environment: &environment) } ?? []
 

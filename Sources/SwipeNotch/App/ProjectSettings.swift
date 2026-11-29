@@ -31,7 +31,8 @@ final class ProjectSettings: NSWindowController, NSTableViewDataSource, NSTableV
         scroll.documentView = table
 
         let add = NSButton(title: "Add Folder…", target: self, action: #selector(addFolders))
-        let buttons = NSStackView(views: [add, removeButton])
+        let renameAccount = NSButton(title: "Rename Codex Account…", target: self, action: #selector(renameSelectedCodexAccount))
+        let buttons = NSStackView(views: [add, removeButton, renameAccount])
         buttons.spacing = 8
         let layout = NSStackView(views: [scroll, buttons])
         layout.orientation = .vertical
@@ -61,6 +62,26 @@ final class ProjectSettings: NSWindowController, NSTableViewDataSource, NSTableV
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }
+
+    func promptRenameCodexAccount() {
+        guard let window else { return }
+        let account = store.selectedCodexAccount
+        let alert = NSAlert()
+        alert.messageText = "Rename Codex Account"
+        alert.informativeText = "This changes the name shown in Swipe Notch."
+        let field = NSTextField(string: account.map(store.displayName(for:)) ?? store.defaultCodexAccountName)
+        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn, let self else { return }
+            if let account { _ = self.store.renameCodexAccount(account, to: field.stringValue) }
+            else { _ = self.store.renameDefaultCodexAccount(to: field.stringValue) }
+        }
+    }
+
+    @objc private func renameSelectedCodexAccount() { promptRenameCodexAccount() }
 
     func windowWillClose(_ notification: Notification) { onClose?() }
 

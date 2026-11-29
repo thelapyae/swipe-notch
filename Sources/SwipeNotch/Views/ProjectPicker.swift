@@ -6,6 +6,9 @@ final class ProjectPicker: NSPopUpButton {
     var onSession: ((TerminalSessionKey) -> Void)?
     var onCloseSession: (() -> Void)?
     var onSettings: (() -> Void)?
+    var onCodexAccount: ((String?) -> Void)?
+    var onAddCodexAccount: (() -> Void)?
+    var onRenameCodexAccount: (() -> Void)?
 
     init() {
         super.init(frame: .zero, pullsDown: false)
@@ -18,7 +21,9 @@ final class ProjectPicker: NSPopUpButton {
     required init?(coder: NSCoder) { nil }
 
     func update(folders: [URL], selected: URL?, sessions: [TerminalSessionKey] = [],
-                current: TerminalSessionKey? = nil) {
+                current: TerminalSessionKey? = nil, codexAccounts: [String]? = nil,
+                selectedCodexAccount: String? = nil, defaultCodexAccountName: String = "Default Account",
+                accountName: ((String) -> String)? = nil) {
         let menu = NSMenu()
         let home = menu.addItem(withTitle: "Home", action: #selector(selectFolder(_:)), keyEquivalent: "")
         home.target = self
@@ -29,6 +34,22 @@ final class ProjectPicker: NSPopUpButton {
             item.representedObject = folder
             item.toolTip = folder.path
             item.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+        }
+        if let codexAccounts {
+            menu.addItem(.separator())
+            let defaultAccount = menu.addItem(withTitle: "Codex: \(defaultCodexAccountName)", action: #selector(selectCodexAccount(_:)), keyEquivalent: "")
+            defaultAccount.target = self
+            defaultAccount.state = selectedCodexAccount == nil ? .on : .off
+            for account in codexAccounts {
+                let item = menu.addItem(withTitle: "Codex: \(accountName?(account) ?? account)", action: #selector(selectCodexAccount(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = account
+                item.state = selectedCodexAccount == account ? .on : .off
+            }
+            let add = menu.addItem(withTitle: "Add Codex Account…", action: #selector(addCodexAccount), keyEquivalent: "")
+            add.target = self
+            let rename = menu.addItem(withTitle: "Rename Codex Account…", action: #selector(renameCodexAccount), keyEquivalent: "")
+            rename.target = self
         }
         if sessions.count > 1 {
             menu.addItem(.separator())
@@ -61,6 +82,14 @@ final class ProjectPicker: NSPopUpButton {
     }
 
     @objc private func closeSession() { onCloseSession?() }
+
+    @objc private func selectCodexAccount(_ item: NSMenuItem) {
+        onCodexAccount?(item.representedObject as? String)
+    }
+
+    @objc private func addCodexAccount() { onAddCodexAccount?() }
+
+    @objc private func renameCodexAccount() { onRenameCodexAccount?() }
 
     @objc private func openSettings() { onSettings?() }
 }

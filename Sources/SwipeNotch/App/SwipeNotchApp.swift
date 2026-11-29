@@ -30,6 +30,7 @@ final class SwipeNotchApp: NSObject, NSApplicationDelegate {
         menu.onGuide = { [weak self] in self?.showGuide() }
         menu.onSettings = { [weak self] in self?.showSettings() }
         panel.onProjectSettings = { [weak self] in self?.showSettings() }
+        panel.onRenameCodexAccount = { [weak self] in self?.showSettings(renameCodexAccount: true) }
         projects.onChange = { [weak self] in self?.panel.updateProjects() }
         menu.onMenuOpen = { [weak self] in self?.discovery.refresh() }
         panel.onReveal = { [weak self] in self?.discovery.refresh() }
@@ -96,13 +97,14 @@ final class SwipeNotchApp: NSObject, NSApplicationDelegate {
         showingGuide = false
     }
 
-    private func showSettings() {
+    private func showSettings(renameCodexAccount: Bool = false) {
         panel.dismiss(restoringFocus: false) { [weak self] in
             guard let self else { return }
             self.settings.onClose = { [weak self] in
                 if self?.panel.isPresented == false { NSApp.setActivationPolicy(.accessory) }
             }
             self.settings.present()
+            if renameCodexAccount { self.settings.promptRenameCodexAccount() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                 guard self?.settings.isVisible == true, !NSApp.isActive else { return }
                 NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init())

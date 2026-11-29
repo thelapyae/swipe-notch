@@ -14,6 +14,7 @@ final class NotchPanel: NSPanel {
     private let projects: ProjectStore
     private let projectPicker = ProjectPicker()
     var onProjectSettings: (() -> Void)?
+    var onRenameCodexAccount: (() -> Void)?
     private lazy var activityBadge = ActivityBadge { [weak self] session in
         guard let self else { return }
         let folder = session.directory == ProjectStore.home ? nil : session.directory
@@ -92,6 +93,17 @@ final class NotchPanel: NSPanel {
         }
         projectPicker.onSettings = { [weak self] in
             DispatchQueue.main.async { self?.onProjectSettings?() }
+        }
+        projectPicker.onCodexAccount = { [weak self] account in
+            guard let self else { return }
+            self.projects.selectCodexAccount(account)
+        }
+        projectPicker.onAddCodexAccount = { [weak self] in
+            guard let self else { return }
+            _ = self.projects.addCodexAccount()
+        }
+        projectPicker.onRenameCodexAccount = { [weak self] in
+            self?.onRenameCodexAccount?()
         }
         updateProjects()
         switcher.onSelect = { [weak self] agent in self?.reveal(agent: agent) }
@@ -182,11 +194,12 @@ final class NotchPanel: NSPanel {
         guard let geometry else { return }
         let agent = installedAgent?.agent
         let directory = projects.folder(for: agent) ?? ProjectStore.home
-        let existing = sessionOrder.last { $0.agent == agent && $0.directory == directory }
-        let currentMatches = activeSession?.agent == agent && activeSession?.directory == directory
+        let account = agent == .codex ? projects.selectedCodexAccount : nil
+        let existing = sessionOrder.last { $0.agent == agent && $0.directory == directory && $0.codexAccount == account }
+        let currentMatches = activeSession?.agent == agent && activeSession?.directory == directory && activeSession?.codexAccount == account
         let resume = currentMatches ? activeSession : existing
         let session = (!duplicate ? resume.flatMap { terminals[$0] == nil ? nil : $0 } : nil)
-            ?? TerminalSessionKey(agent: agent, directory: directory)
+            ?? TerminalSessionKey(agent: agent, directory: directory, codexAccount: account)
         terminal?.isHidden = true
         activeSession = session
         selected = session.agent
@@ -209,7 +222,7 @@ final class NotchPanel: NSPanel {
             sessionOrder.append(session)
             view.onExit = { [weak self] in self?.removeSession(session, stopProcess: false) }
             container.addSubview(view, positioned: .below, relativeTo: switcher)
-            view.startShell(with: installedAgent, directory: directory)
+            view.startShell(with: installedAgent, directory: directory, codexAccount: account)
         }
         refreshProjectPicker()
         focusTerminal()
@@ -228,7 +241,7 @@ final class NotchPanel: NSPanel {
         view.removeFromSuperview()
         if activeSession == session {
             activeSession = nil
-            if let next = sessionOrder.last(where: { $0.agent == session.agent && $0.directory == session.directory }) {
+            if let next = sessionOrder.last(where: { $0.agent == session.agent && $0.directory == session.directory && $0.codexAccount == session.codexAccount }) {
                 activateSession(next)
             } else {
                 dismiss()
@@ -244,6 +257,9 @@ final class NotchPanel: NSPanel {
         terminal?.isHidden = true
         activeSession = session
         selected = session.agent
+        if session.agent == .codex, projects.selectedCodexAccount != session.codexAccount {
+            projects.selectCodexAccount(session.codexAccount)
+        }
         switcher.setSelected(selected)
         view.frame = geometry.terminalFrame(agentCount: installed.count, hasProjectPicker: true)
         view.isHidden = false
@@ -254,15 +270,23 @@ final class NotchPanel: NSPanel {
     private func refreshProjectPicker() {
         let folder = projects.folder(for: selected)
         let directory = folder ?? ProjectStore.home
-        let sessions = sessionOrder.filter { $0.agent == selected && $0.directory == directory }
+        let sessions = sessionOrder.filter {
+            $0.agent == selected && $0.directory == directory &&
+            (selected != .codex || $0.codexAccount == projects.selectedCodexAccount)
+        }
         projectPicker.update(folders: projects.folders.filter(ProjectStore.isAvailable), selected: folder,
-                             sessions: sessions, current: activeSession)
+                             sessions: sessions, current: activeSession,
+                             codexAccounts: selected == .codex ? projects.codexAccounts : nil,
+                             selectedCodexAccount: projects.selectedCodexAccount,
+                             defaultCodexAccountName: projects.defaultCodexAccountName,
+                             accountName: { [weak self] account in self?.projects.displayName(for: account) ?? account })
     }
 
     func updateProjects() {
         refreshProjectPicker()
         let directory = projects.folder(for: selected) ?? ProjectStore.home
-        guard isPresented, activeSession?.directory != directory else { return }
+        guard isPresented, activeSession?.directory != directory ||
+              (selected == .codex && activeSession?.codexAccount != projects.selectedCodexAccount) else { return }
         let agent = installed.first { $0.agent == selected } ?? installed.first
         select(agent)
     }
