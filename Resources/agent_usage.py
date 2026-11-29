@@ -9,6 +9,7 @@ from pathlib import Path
 import selectors
 import sqlite3
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -60,10 +61,14 @@ def get_json(url, token, headers=None):
     return result if isinstance(result, dict) else {}
 
 
-def codex_usage():
+def codex_usage(codex_home=None):
+    environment = os.environ.copy()
+    if codex_home:
+        environment["CODEX_HOME"] = codex_home
     proc = subprocess.Popen(
         ["codex", "--sandbox", "read-only", "app-server"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        env=environment,
     )
     try:
         with selectors.DefaultSelector() as selector:
@@ -251,10 +256,19 @@ def guarded(collect):
 
 
 def main():
+    try:
+        codex_homes = json.loads(sys.argv[1]) if len(sys.argv) > 1 else {}
+        if not isinstance(codex_homes, dict):
+            codex_homes = {}
+    except ValueError:
+        codex_homes = {}
     collectors = {"codex": codex_usage, "claude": claude_usage, "opencode": opencode_usage}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, 3 + len(codex_homes))) as executor:
         jobs = {name: executor.submit(guarded, collect) for name, collect in collectors.items()}
         result = {name: job.result() for name, job in jobs.items()}
+        accounts = {name: executor.submit(guarded, lambda home=home: codex_usage(home))
+                    for name, home in codex_homes.items() if isinstance(name, str) and isinstance(home, str)}
+        result["codexAccounts"] = {name: job.result() for name, job in accounts.items()}
     result["piProvider"] = load(PI / "settings.json").get("defaultProvider")
     print(json.dumps(result, allow_nan=False))
 

@@ -10,7 +10,7 @@ final class SwipeNotchApp: NSObject, NSApplicationDelegate {
     private lazy var panel = NotchPanel(projects: projects)
     private lazy var settings = ProjectSettings(store: projects)
     private let discovery = AgentDiscovery()
-    private let menu = StatusMenuController()
+    private lazy var menu = StatusMenuController(projects: projects)
     private var hotKey: EventHotKeyRef?
     private var hotKeyHandler: EventHandlerRef?
     private var gesturesEnabled = false

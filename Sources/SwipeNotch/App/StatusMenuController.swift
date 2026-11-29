@@ -2,6 +2,7 @@ import AppKit
 
 @MainActor
 final class StatusMenuController: NSObject, NSMenuDelegate {
+    private let projects: ProjectStore
     var onOpenAgent: ((TerminalAgent) -> Void)?
     var onTogglePanel: (() -> Void)?
     var onGuide: (() -> Void)?
@@ -11,12 +12,17 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private var installed: [TerminalAgent] = []
     private var launcher: NSMenu?
-    private let usage = AgentUsage()
+    private lazy var usage = AgentUsage(projects: projects)
     private var usageItems: [NSMenuItem] = []
     private var refreshItem: NSMenuItem?
     private var agentSectionStart = 0
     private var statusItem: NSStatusItem?
     private var gestureItem: NSMenuItem?
+
+    init(projects: ProjectStore) {
+        self.projects = projects
+        super.init()
+    }
 
     func startUsageUpdates() {
         usage.onChange = { [weak self] in self?.updateUsageMenu() }
@@ -77,6 +83,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         onMenuOpen?()
         usage.refreshIfNeeded()
+        updateUsageMenu()
     }
 
     func setInstalledAgents(_ agents: [InstalledAgent]) {
@@ -99,22 +106,27 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         usageItems.forEach { menu.removeItem($0) }
         usageItems.removeAll()
         for (index, agent) in installed.enumerated() {
+            if agent == .codex {
+                let accounts: [(String?, String)] = [(nil, projects.defaultCodexAccountName)] +
+                    projects.codexAccounts.map { ($0, projects.displayName(for: $0)) }
+                usageItems.append(agentLauncher(agent, index: index))
+                for (id, name) in accounts {
+                    usageItems.append(staticUsageRow(name, indentation: 1, heading: true))
+                    let snapshot = id.flatMap { usage.codexSnapshot(for: $0) } ??
+                        (id == nil ? usage.snapshot(for: .codex) : nil)
+                    if let snapshot {
+                        appendUsage(snapshot, agent: agent, indentation: 2)
+                    }
+                }
+                continue
+            }
             guard let snapshot = usage.snapshot(for: agent),
                   !snapshot.meters.isEmpty || snapshot.balance != nil else { continue }
             usageItems.append(agentLauncher(agent, index: index))
             if agent == .pi, let provider = usage.piProvider {
                 usageItems.append(usageRow("Provider: \(provider.name) · CLI account shown", agent: agent, detail: true))
             }
-            for meter in snapshot.meters {
-                let left = Int(meter.remaining.rounded())
-                let reset = meter.reset.map { " · Resets " + $0.formatted(.dateTime.weekday(.abbreviated).hour().minute()) } ?? ""
-                let blocks = min(5, max(0, Int((meter.remaining / 20).rounded())))
-                let bar = String(repeating: "▰", count: blocks) + String(repeating: "▱", count: 5 - blocks)
-                usageItems.append(usageRow("\(meter.label)  \(bar)  \(left)% left\(reset)", agent: agent, detail: true))
-            }
-            if let balance = snapshot.balance {
-                usageItems.append(usageRow(balance, agent: agent, detail: true))
-            }
+            appendUsage(snapshot, agent: agent, indentation: 1)
         }
         if usageItems.isEmpty, !usage.refreshing {
             let empty = NSMenuItem(title: "No quota or credits reported", action: nil, keyEquivalent: "")
@@ -130,6 +142,36 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             let prefix = usage.isStale ? "Last successful refresh" : "Last updated"
             refreshItem?.toolTip = "\(prefix) \(updatedAt.formatted(date: .omitted, time: .shortened))"
         }
+    }
+
+    private func appendUsage(_ snapshot: UsageSnapshot, agent: TerminalAgent, indentation: Int) {
+        for meter in snapshot.meters {
+            let left = Int(meter.remaining.rounded())
+            let reset = meter.reset.map { " · Resets " + $0.formatted(.dateTime.weekday(.abbreviated).hour().minute()) } ?? ""
+            let blocks = min(5, max(0, Int((meter.remaining / 20).rounded())))
+            let bar = String(repeating: "▰", count: blocks) + String(repeating: "▱", count: 5 - blocks)
+            let title = "\(meter.label)  \(bar)  \(left)% left\(reset)"
+            usageItems.append(indentation == 2 ? staticUsageRow(title, indentation: 2)
+                                                : usageRow(title, agent: agent, detail: true))
+        }
+        if let balance = snapshot.balance {
+            usageItems.append(indentation == 2 ? staticUsageRow(balance, indentation: 2)
+                                                : usageRow(balance, agent: agent, detail: true))
+        }
+        if indentation == 2, snapshot.meters.isEmpty, snapshot.balance == nil, let note = snapshot.note {
+            usageItems.append(staticUsageRow(note, indentation: 2))
+        }
+    }
+
+    private func staticUsageRow(_ title: String, indentation: Int, heading: Bool = false) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = true
+        item.indentationLevel = indentation
+        item.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: heading ? 12 : 11, weight: heading ? .semibold : .regular),
+            .foregroundColor: heading ? NSColor.labelColor : NSColor.secondaryLabelColor
+        ])
+        return item
     }
 
     private func agentLauncher(_ agent: TerminalAgent, index: Int) -> NSMenuItem {

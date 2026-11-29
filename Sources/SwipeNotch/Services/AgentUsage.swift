@@ -29,11 +29,13 @@ struct UsageMeter: Decodable {
 
 struct UsageSnapshot: Decodable {
     let meters: [UsageMeter]
+    let note: String?
     let balance: String?
 }
 
-private struct UsageReport: Decodable {
+struct UsageReport: Decodable {
     let codex: UsageSnapshot
+    let codexAccounts: [String: UsageSnapshot]?
     let claude: UsageSnapshot
     let opencode: UsageSnapshot
     let piProvider: String?
@@ -41,12 +43,16 @@ private struct UsageReport: Decodable {
 
 @MainActor
 final class AgentUsage {
+    private let projects: ProjectStore
     var onChange: (() -> Void)?
     private(set) var refreshing = false
     private(set) var updatedAt: Date?
     private(set) var isStale = false
     private var report: UsageReport?
+    private var probedAccounts: [String] = []
     private var timer: Timer?
+
+    init(projects: ProjectStore) { self.projects = projects }
 
     func activate() {
         refreshIfNeeded()
@@ -62,17 +68,22 @@ final class AgentUsage {
     }
 
     func refreshIfNeeded() {
-        if updatedAt.map({ Date().timeIntervalSince($0) >= 900 }) ?? true { refresh() }
+        if probedAccounts != projects.codexAccounts || updatedAt.map({ Date().timeIntervalSince($0) >= 900 }) ?? true {
+            refresh()
+        }
     }
 
     func refresh() {
         guard !refreshing else { return }
         refreshing = true
         onChange?()
+        let accounts = projects.codexAccounts
+        let homes = Dictionary(uniqueKeysWithValues: accounts.map { ($0, ProjectStore.codexHome(for: $0).path) })
         Task {
-            let latest = await Task.detached(priority: .utility) { Self.probe() }.value
+            let latest = await Task.detached(priority: .utility) { Self.probe(homes: homes) }.value
             if let latest {
                 report = latest
+                probedAccounts = accounts
                 updatedAt = Date()
             }
             isStale = latest == nil
@@ -96,6 +107,8 @@ final class AgentUsage {
         }
     }
 
+    func codexSnapshot(for account: String) -> UsageSnapshot? { report?.codexAccounts?[account] }
+
     var piProvider: TerminalAgent? {
         switch report?.piProvider {
         case "openai-codex": .codex
@@ -105,12 +118,14 @@ final class AgentUsage {
         }
     }
 
-    nonisolated private static func probe() -> UsageReport? {
+    nonisolated private static func probe(homes: [String: String]) -> UsageReport? {
         guard let script = Bundle.main.url(forResource: "agent_usage", withExtension: "py") else { return nil }
+        guard let accounts = try? JSONSerialization.data(withJSONObject: homes, options: [.sortedKeys]),
+              let argument = String(data: accounts, encoding: .utf8) else { return nil }
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lic", "exec /usr/bin/python3 \"$1\"", "notch-usage", script.path]
+        process.arguments = ["-lic", "exec /usr/bin/python3 \"$1\" \"$2\"", "notch-usage", script.path, argument]
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = TerminalAgent.searchPath(environment["PATH"])
