@@ -69,8 +69,17 @@ final class ProjectPicker: NSPopUpButton {
         let settings = menu.addItem(withTitle: "Manage Projects…", action: #selector(openSettings), keyEquivalent: "")
         settings.target = self
         self.menu = menu
-        select(selected.flatMap { folder in menu.items.first { ($0.representedObject as? URL) == folder } } ?? home)
-        toolTip = selected?.path ?? "Choose a project folder"
+        let selectedItem = selected.flatMap { folder in menu.items.first { ($0.representedObject as? URL) == folder } } ?? home
+        if codexAccounts != nil {
+            let name = selectedCodexAccount.map { accountName?($0) ?? $0 } ?? defaultCodexAccountName
+            selectedItem.title = "\(name) · \(selectedItem.title)"
+            toolTip = "Codex: \(name) · \(selected?.path ?? ProjectStore.home.path)"
+            setAccessibilityLabel("Codex account and project folder")
+        } else {
+            toolTip = selected?.path ?? "Choose a project folder"
+            setAccessibilityLabel("Project folder")
+        }
+        select(selectedItem)
     }
 
     @objc private func selectFolder(_ item: NSMenuItem) {
