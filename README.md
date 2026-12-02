@@ -1,14 +1,16 @@
+<img src="docs/images/swipe-notch-logo.png" alt="Swipe Notch logo" width="112">
+
 # Swipe Notch
 
-Pull down with four fingers to open a real terminal from your Mac’s notch. Pull down again to tuck it away. Codex starts by default, and you can switch between installed agents from the panel or the menu bar. Each agent keeps its own terminal session while you switch agents or hide the panel.
+Swipe Notch puts a terminal for your coding agents at the top of your screen. Pull down with four fingers to open it, then pull down again to hide it. Each agent keeps its terminal session when you switch agents or hide the panel.
 
-Linux version: see [linux/README.md](linux/README.md).
+[macOS setup](#macos) · [Linux setup](#linux) · [Supported CLIs](#supported-clis)
 
 ![Screen recording of Swipe Notch opening a Codex terminal and folding back into the notch](docs/images/swipe-notch-demo.gif)
 
 [View the still screenshot](docs/images/swipe-notch-codex.png)
 
-## Get started
+## macOS
 
 You’ll need macOS 14 or later, Swift 6, and the command-line tools for the agents you want to use. A Mac trackpad enables the gesture. The menu bar and keyboard shortcut also work on displays without a physical notch.
 
@@ -20,7 +22,7 @@ cd swipe-notch
 
 The script creates and launches an ad-hoc-signed `dist/Swipe Notch.app`. Use **Control–Option–Space** if your trackpad gesture is unavailable. If macOS also acts on a downward swipe, disable its conflicting four-finger gesture under **System Settings → Trackpad → More Gestures**.
 
-## Use it
+### macOS controls
 
 A native gesture guide appears on launch until you choose **Don’t show again**. Open it any time from the menu bar.
 
@@ -32,6 +34,19 @@ A native gesture guide appears on launch until you choose **Don’t show again**
 - **Codex accounts** can be switched from the top-right picker. Choose **Add Codex Account…** to open an isolated CLI profile and sign in there. Choose **Rename Codex Account…** to change its displayed name. **Default Account** continues to use your existing Codex login. Running sessions remain attached to the account that started them. The menu-bar usage report shows each account separately.
 - **Agent Usage** shows reported remaining quota, reset times, and credits. Agents without reported quota or credits are omitted. Pi usage is attributed to its configured provider and, where supported, shows that provider’s CLI account.
 - **Activity** shows a small badge near the notch while a terminal launched by Swipe Notch is working, waiting for input, or has just finished. Click it to reopen that agent. Support depends on the CLI’s local status protocol or hooks.
+
+## Linux
+
+The Linux port uses GTK3, VTE, and libinput. It was tested on Ubuntu 22.04 with GNOME over XWayland. The window keeps a separate terminal per installed agent and opens your shell when it finds none.
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91 libinput-tools
+git clone https://github.com/thelapyae/swipe-notch.git
+cd swipe-notch
+/usr/bin/python3 linux/swipe_notch_app.py
+```
+
+Four-finger gestures require permission to read input devices. See the [Linux guide](linux/README.md#permissions-and-privacy) for setup and what the permission grants. Use the agent buttons to switch terminals and **Ctrl–Shift–W** to hide the panel.
 
 ## Supported CLIs
 
