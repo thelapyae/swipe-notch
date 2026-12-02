@@ -54,6 +54,8 @@ Activity comes from terminal status messages and launch-scoped hooks. Swipe Notc
 
 ## Credits
 
+[BanyarHtaw (@banyar11320-bit)](https://github.com/banyar11320-bit) contributed the [Linux port](https://github.com/thelapyae/swipe-notch/pull/1), including the GTK/VTE terminal panel and libinput gestures.
+
 Swipe Notch uses [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the embedded terminal. The usage menu is inspired by [Omarchy’s Agents panel](https://github.com/omacom/omarchy/tree/main/shell/plugins/agents). The notch and activity interactions draw inspiration from [AppGram’s AgentNotch](https://github.com/appgram/agentnotch) and [ykushch’s NotchAgent](https://github.com/ykushch/notchagent).
 
 See [agent icon credits and licenses](Resources/AgentIcons/README.md).
