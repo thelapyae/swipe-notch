@@ -1,0 +1,29 @@
+name: Linux checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "linux/**"
+      - ".github/workflows/linux.yml"
+  pull_request:
+    paths:
+      - "linux/**"
+      - ".github/workflows/linux.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-vte-2.91 libinput-tools xvfb
+      - name: Run Linux tests
+        run: xvfb-run -a /usr/bin/python3 -W error::ResourceWarning -m unittest discover -s linux -v
+      - name: Compile Linux modules
+        run: /usr/bin/python3 -m py_compile linux/*.py
