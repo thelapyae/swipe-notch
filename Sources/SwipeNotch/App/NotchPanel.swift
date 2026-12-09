@@ -65,6 +65,7 @@ final class NotchPanel: NSPanel {
         super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
         isOpaque = false
         backgroundColor = .clear
+        // A window shadow puts a halo around the shoulders where they meet the menu bar.
         hasShadow = false
         hidesOnDeactivate = false
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
@@ -180,11 +181,7 @@ final class NotchPanel: NSPanel {
         stopTrackingPull()
         isPresented = true
         activityBadge.setTerminalVisible(true)
-        animate(from: start, to: next.path(progress: 1)) { [weak self] in
-            guard let self, self.isPresented else { return }
-            self.hasShadow = true
-            self.invalidateShadow()
-        }
+        animate(from: start, to: next.path(progress: 1))
         beginFocusMode()
         select(requested ?? installed.first)
         requestKeyboardFocus()
@@ -328,7 +325,6 @@ final class NotchPanel: NSPanel {
                 pulling = true
                 startPullWatchdog()
                 if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                    hasShadow = false
                     transition += 1
                 }
             }
@@ -355,10 +351,7 @@ final class NotchPanel: NSPanel {
                 let expanded = isPresented
                 animate(from: start, to: geometry.path(progress: expanded ? 1 : 0), closing: !expanded) { [weak self] in
                     guard let self else { return }
-                    if self.isPresented {
-                        self.hasShadow = true
-                        self.invalidateShadow()
-                    } else {
+                    if !self.isPresented {
                         self.finishCollapse(restoreFocus: false)
                     }
                 }
@@ -415,7 +408,6 @@ final class NotchPanel: NSPanel {
         isPresented = false
         let restoreFocus = restoringFocus && isKeyWindow && NSApp.isActive
         let start = currentPath ?? geometry.path(progress: 1)
-        hasShadow = false
         animate(from: start, to: geometry.path(progress: 0), closing: true) { [weak self] in
             self?.finishCollapse(restoreFocus: restoreFocus)
             completion?()

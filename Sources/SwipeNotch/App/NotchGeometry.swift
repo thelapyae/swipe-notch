@@ -24,16 +24,18 @@ struct NotchGeometry {
     static let agentButtonWidth: CGFloat = 27
     static let agentSwitcherHeight: CGFloat = 24
     static let projectPickerWidth: CGFloat = 160
+    private static let shoulderWidth: CGFloat = 34
+    private static let contentInset = shoulderWidth + 12
 
     func agentSwitcherFrame(count: Int, hasProjectPicker: Bool = false) -> NSRect {
         let naturalWidth = CGFloat(count) * Self.agentButtonWidth
         let width = hasProjectPicker && !fitsBesideNotch(width: naturalWidth)
-            ? min(naturalWidth, max(0, projectPickerFrame().minX - 34)) : naturalWidth
+            ? min(naturalWidth, max(0, projectPickerFrame().minX - Self.contentInset - 6)) : naturalWidth
         let height = Self.agentSwitcherHeight
         let y = fitsBesideNotch(width: naturalWidth)
             ? frame.height - (notchHeight + height) / 2
             : frame.height - notchHeight - height - 7
-        return NSRect(x: 28, y: y, width: width, height: height)
+        return NSRect(x: Self.contentInset, y: y, width: width, height: height)
     }
 
     func projectPickerFrame() -> NSRect {
@@ -42,11 +44,11 @@ struct NotchGeometry {
         let y = fitsBesideNotch(width: width)
             ? frame.height - (notchHeight + height) / 2
             : frame.height - notchHeight - height - 7
-        return NSRect(x: frame.width - width - 28, y: y, width: width, height: height)
+        return NSRect(x: frame.width - width - Self.contentInset, y: y, width: width, height: height)
     }
 
     private func fitsBesideNotch(width: CGFloat) -> Bool {
-        notchHeight >= Self.agentSwitcherHeight && width + 36 <= (frame.width - notchWidth) / 2
+        notchHeight >= Self.agentSwitcherHeight && width + Self.contentInset + 8 <= (frame.width - notchWidth) / 2
     }
 
     func terminalFrame(agentCount: Int = 0, hasProjectPicker: Bool = false) -> NSRect {
@@ -55,7 +57,7 @@ struct NotchGeometry {
         let width = CGFloat(agentCount) * Self.agentButtonWidth
         let needsRow = (agentCount > 0 && !fitsBesideNotch(width: width))
             || (hasProjectPicker && projectPickerFrame().minY < frame.height - notchHeight)
-        return NSRect(x: 28, y: bottom, width: frame.width - 56,
+        return NSRect(x: Self.contentInset, y: bottom, width: frame.width - 2 * Self.contentInset,
                       height: top - bottom - (needsRow ? Self.agentSwitcherHeight + 3 : 0))
     }
 
@@ -69,14 +71,17 @@ struct NotchGeometry {
         let right = frame.width / 2 + halfWidth
         let bottom = compactBottom + (34 - compactBottom) * progress
         let height = top - bottom
-        let shoulderWidth = min(34 * widthProgress, halfWidth * 0.2)
+        let shoulderWidth = min(Self.shoulderWidth * widthProgress, halfWidth * 0.2)
         let shoulderDepth = min(23 * widthProgress, height * 0.24)
         let bodyLeft = left + shoulderWidth
         let bodyRight = right - shoulderWidth
         let radius = min((height - shoulderDepth) / 2, 12 + 20 * widthProgress)
         let bottomControl = radius * 0.68
         let shape = CGMutablePath()
-        shape.move(to: CGPoint(x: left, y: top))
+        // Put the fill past the window clip so the top row has no antialiased seam.
+        let fillTop = top + widthProgress
+        shape.move(to: CGPoint(x: left, y: fillTop))
+        shape.addLine(to: CGPoint(x: right, y: fillTop))
         shape.addLine(to: CGPoint(x: right, y: top))
         // Pair two cubics so the shoulder meets both straight edges with zero curvature.
         // Keep the segments at zero progress for path interpolation.

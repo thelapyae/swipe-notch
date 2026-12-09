@@ -23,14 +23,48 @@ final class NotchGeometryTests: XCTestCase {
                 let bounds = path.boundingBoxOfPath
                 let shoulder = 34 * min(1, progress)
                 let inset = shoulder * 0.65
-                let nearBar = bounds.maxY - 0.2
-                let belowBar = bounds.maxY - 24
+                let nearBar = geometry.frame.height - 0.2
+                let belowBar = geometry.frame.height - 24
                 for x in [bounds.minX + inset, bounds.maxX - inset] {
                     XCTAssertTrue(path.contains(CGPoint(x: x, y: nearBar)))
                     XCTAssertFalse(path.contains(CGPoint(x: x, y: belowBar)))
                 }
                 XCTAssertTrue(path.contains(CGPoint(x: bounds.midX, y: belowBar)))
                 XCTAssertLessThanOrEqual(bounds.width, geometry.frame.width)
+            }
+        }
+    }
+
+    func testExpandedFillExtendsPastTheVisibleMenuBarEdge() throws {
+        let geometry = NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                                     notchHeight: 38)
+        let path = geometry.path(progress: 1)
+        for scale in [1, 2] {
+            let width = Int(geometry.frame.width) * scale
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: 1, bitsPerComponent: 8,
+                                                 bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                                                    | CGBitmapInfo.byteOrder32Big.rawValue))
+            context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+            context.translateBy(x: 0, y: -geometry.frame.height)
+            context.addPath(path)
+            context.fillPath()
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            XCTAssertEqual(bytes[(width / 2) * 4 + 3], 255, "The fill should cross the clip without fading")
+        }
+    }
+
+    func testExpandedPanelKeepsControlsAndTerminalInsideTheMask() {
+        let geometry = NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                                     notchHeight: 38)
+        let path = geometry.path(progress: 1)
+        let frames = [geometry.agentSwitcherFrame(count: 6, hasProjectPicker: true),
+                      geometry.projectPickerFrame(), geometry.terminalFrame(agentCount: 6, hasProjectPicker: true)]
+        for frame in frames {
+            for x in [frame.minX, frame.maxX] {
+                for y in [frame.minY, frame.maxY] {
+                    XCTAssertTrue(path.contains(CGPoint(x: x, y: y)))
+                }
             }
         }
     }
