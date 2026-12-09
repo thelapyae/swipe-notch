@@ -69,8 +69,8 @@ struct NotchGeometry {
         let right = frame.width / 2 + halfWidth
         let bottom = compactBottom + (34 - compactBottom) * progress
         let height = top - bottom
-        let shoulderWidth = min(22 * widthProgress, halfWidth * 0.2)
-        let shoulderDepth = min(15 * widthProgress, height * 0.24)
+        let shoulderWidth = min(34 * widthProgress, halfWidth * 0.2)
+        let shoulderDepth = min(23 * widthProgress, height * 0.24)
         let bodyLeft = left + shoulderWidth
         let bodyRight = right - shoulderWidth
         let radius = min((height - shoulderDepth) / 2, 12 + 20 * widthProgress)
@@ -78,10 +78,22 @@ struct NotchGeometry {
         let shape = CGMutablePath()
         shape.move(to: CGPoint(x: left, y: top))
         shape.addLine(to: CGPoint(x: right, y: top))
-        // Keep the curves in the compact path too, so Core Animation can interpolate them.
-        shape.addCurve(to: CGPoint(x: bodyRight, y: top - shoulderDepth),
-                       control1: CGPoint(x: right - shoulderWidth * 0.82, y: top),
-                       control2: CGPoint(x: bodyRight, y: top - shoulderDepth * 0.28))
+        // Pair two cubics so the shoulder meets both straight edges with zero curvature.
+        // Keep the segments at zero progress for path interpolation.
+        func shoulder(_ edge: CGFloat, _ direction: CGFloat, reversed: Bool) {
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: edge + direction * shoulderWidth * x, y: top - shoulderDepth * y)
+            }
+            let mid = point(0.8, 0.2)
+            if reversed {
+                shape.addCurve(to: mid, control1: point(1, 0.8), control2: point(1, 0.4))
+                shape.addCurve(to: point(0, 0), control1: point(0.6, 0), control2: point(0.2, 0))
+            } else {
+                shape.addCurve(to: mid, control1: point(0.2, 0), control2: point(0.6, 0))
+                shape.addCurve(to: point(1, 1), control1: point(1, 0.4), control2: point(1, 0.8))
+            }
+        }
+        shoulder(right, -1, reversed: false)
         shape.addLine(to: CGPoint(x: bodyRight, y: bottom + radius))
         shape.addCurve(to: CGPoint(x: bodyRight - radius, y: bottom),
                        control1: CGPoint(x: bodyRight, y: bottom + radius - bottomControl),
@@ -91,9 +103,7 @@ struct NotchGeometry {
                        control1: CGPoint(x: bodyLeft + radius - bottomControl, y: bottom),
                        control2: CGPoint(x: bodyLeft, y: bottom + radius - bottomControl))
         shape.addLine(to: CGPoint(x: bodyLeft, y: top - shoulderDepth))
-        shape.addCurve(to: CGPoint(x: left, y: top),
-                       control1: CGPoint(x: bodyLeft, y: top - shoulderDepth * 0.28),
-                       control2: CGPoint(x: left + shoulderWidth * 0.82, y: top))
+        shoulder(left, 1, reversed: true)
         shape.closeSubpath()
         return shape
     }

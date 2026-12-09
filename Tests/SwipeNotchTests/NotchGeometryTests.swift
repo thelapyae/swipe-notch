@@ -21,7 +21,7 @@ final class NotchGeometryTests: XCTestCase {
             for progress: CGFloat in [0.15, 0.5, 1, 1.045] {
                 let path = geometry.path(progress: progress)
                 let bounds = path.boundingBoxOfPath
-                let shoulder = 22 * min(1, progress)
+                let shoulder = 34 * min(1, progress)
                 let inset = shoulder * 0.65
                 let nearBar = bounds.maxY - 0.2
                 let belowBar = bounds.maxY - 24
@@ -33,6 +33,31 @@ final class NotchGeometryTests: XCTestCase {
                 XCTAssertLessThanOrEqual(bounds.width, geometry.frame.width)
             }
         }
+    }
+
+    func testShoulderCurvatureEasesIntoBothStraightEdges() {
+        let geometry = NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                                     notchHeight: 38)
+        let path = geometry.path(progress: 1)
+        var curves: [[CGPoint]] = []
+        path.applyWithBlock { element in
+            if element.pointee.type == .addCurveToPoint {
+                curves.append((0..<3).map { element.pointee.points[$0] })
+            }
+        }
+        guard curves.count == 6 else { return XCTFail("Expected two segments per shoulder") }
+        let (upper, lower) = (curves[0], curves[1])
+        let join = upper[2]
+        XCTAssertEqual(upper[0].y, geometry.frame.height)
+        XCTAssertEqual(upper[1].y, geometry.frame.height)
+        XCTAssertEqual(lower[0].x, lower[2].x)
+        XCTAssertEqual(lower[1].x, lower[2].x)
+        XCTAssertEqual(2 * join.x - upper[1].x, lower[0].x, accuracy: 0.0001)
+        XCTAssertEqual(2 * join.y - upper[1].y, lower[0].y, accuracy: 0.0001)
+        XCTAssertEqual(join.x - 2 * upper[1].x + upper[0].x,
+                       lower[1].x - 2 * lower[0].x + join.x, accuracy: 0.0001)
+        XCTAssertEqual(join.y - 2 * upper[1].y + upper[0].y,
+                       lower[1].y - 2 * lower[0].y + join.y, accuracy: 0.0001)
     }
 
     func testTerminalStartsJustBelowTheCutout() {
