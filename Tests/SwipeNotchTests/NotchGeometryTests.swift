@@ -14,6 +14,27 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertTrue(compact.contains(CGPoint(x: bounds.midX, y: bounds.minY + 1)))
     }
 
+    func testMenuBarShouldersBlendIntoThePanelDuringThePull() {
+        for notchHeight: CGFloat in [0, 38] {
+            let geometry = NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                                         notchHeight: notchHeight)
+            for progress: CGFloat in [0.15, 0.5, 1, 1.045] {
+                let path = geometry.path(progress: progress)
+                let bounds = path.boundingBoxOfPath
+                let shoulder = 22 * min(1, progress)
+                let inset = shoulder * 0.65
+                let nearBar = bounds.maxY - 0.2
+                let belowBar = bounds.maxY - 24
+                for x in [bounds.minX + inset, bounds.maxX - inset] {
+                    XCTAssertTrue(path.contains(CGPoint(x: x, y: nearBar)))
+                    XCTAssertFalse(path.contains(CGPoint(x: x, y: belowBar)))
+                }
+                XCTAssertTrue(path.contains(CGPoint(x: bounds.midX, y: belowBar)))
+                XCTAssertLessThanOrEqual(bounds.width, geometry.frame.width)
+            }
+        }
+    }
+
     func testTerminalStartsJustBelowTheCutout() {
         let geometry = NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1710, height: 1112),
                                      notchHeight: 38)

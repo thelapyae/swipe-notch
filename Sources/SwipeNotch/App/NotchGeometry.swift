@@ -68,17 +68,32 @@ struct NotchGeometry {
         let left = frame.width / 2 - halfWidth
         let right = frame.width / 2 + halfWidth
         let bottom = compactBottom + (34 - compactBottom) * progress
-        let radius = min((top - bottom) / 2, 12 + 20 * widthProgress)
+        let height = top - bottom
+        let shoulderWidth = min(22 * widthProgress, halfWidth * 0.2)
+        let shoulderDepth = min(15 * widthProgress, height * 0.24)
+        let bodyLeft = left + shoulderWidth
+        let bodyRight = right - shoulderWidth
+        let radius = min((height - shoulderDepth) / 2, 12 + 20 * widthProgress)
+        let bottomControl = radius * 0.68
         let shape = CGMutablePath()
         shape.move(to: CGPoint(x: left, y: top))
         shape.addLine(to: CGPoint(x: right, y: top))
-        shape.addLine(to: CGPoint(x: right, y: bottom + radius))
-        shape.addQuadCurve(to: CGPoint(x: right - radius, y: bottom),
-                           control: CGPoint(x: right, y: bottom))
-        shape.addLine(to: CGPoint(x: left + radius, y: bottom))
-        shape.addQuadCurve(to: CGPoint(x: left, y: bottom + radius),
-                           control: CGPoint(x: left, y: bottom))
-        shape.addLine(to: CGPoint(x: left, y: top))
+        // Keep the curves in the compact path too, so Core Animation can interpolate them.
+        shape.addCurve(to: CGPoint(x: bodyRight, y: top - shoulderDepth),
+                       control1: CGPoint(x: right - shoulderWidth * 0.82, y: top),
+                       control2: CGPoint(x: bodyRight, y: top - shoulderDepth * 0.28))
+        shape.addLine(to: CGPoint(x: bodyRight, y: bottom + radius))
+        shape.addCurve(to: CGPoint(x: bodyRight - radius, y: bottom),
+                       control1: CGPoint(x: bodyRight, y: bottom + radius - bottomControl),
+                       control2: CGPoint(x: bodyRight - radius + bottomControl, y: bottom))
+        shape.addLine(to: CGPoint(x: bodyLeft + radius, y: bottom))
+        shape.addCurve(to: CGPoint(x: bodyLeft, y: bottom + radius),
+                       control1: CGPoint(x: bodyLeft + radius - bottomControl, y: bottom),
+                       control2: CGPoint(x: bodyLeft, y: bottom + radius - bottomControl))
+        shape.addLine(to: CGPoint(x: bodyLeft, y: top - shoulderDepth))
+        shape.addCurve(to: CGPoint(x: left, y: top),
+                       control1: CGPoint(x: bodyLeft, y: top - shoulderDepth * 0.28),
+                       control2: CGPoint(x: left + shoulderWidth * 0.82, y: top))
         shape.closeSubpath()
         return shape
     }
